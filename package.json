@@ -1,0 +1,36 @@
+{
+  "name": "dsh-plugin-web-review",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An agent preset that asks the human before every web search or page fetch, showing the queries and URLs about to leave the machine.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "agent-preset",
+    "web-search",
+    "approval"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

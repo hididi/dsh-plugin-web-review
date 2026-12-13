@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Web review",
+    "description": "An agent preset that asks you before every web search or page fetch, showing the exact queries and URLs that are about to leave the machine.",
+    "detail": "docs/DETAIL.md"
+  }
+}
