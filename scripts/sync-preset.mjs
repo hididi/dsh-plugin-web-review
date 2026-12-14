@@ -60,6 +60,11 @@ if (out === before) throw new Error('skills directory row not found; shipped sta
 out = out.replace(/\s*$/, '\n') + [
   "          - id: web-review-gate",
   "            name: 'dsh-plugin-web-review'",
+  '            # 想扩大审查范围时放开下面几行：',
+  "            # config:",
+  "            #   tools: [web_search, web_fetch, 'mcp__*']",
+  "            #   commandPatterns: ['\\b(curl|wget|psql|mysql|redis-cli|ssh|scp|git (push|clone|fetch)|npm|pnpm|pip|uv|docker)\\b']",
+  '            #   maxChars: 0',
   '',
 ].join('\n')
 

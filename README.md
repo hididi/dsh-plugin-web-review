@@ -1,40 +1,96 @@
-# dsh-plugin-web-review
+# dsh-plugin-web-review（联网审查）
 
-A [DeepSeek Harness](https://github.com/deepseek-ai) bundle that adds one agent preset, **联网审查 / Web review**: a task that can use the same tools as the shipped standard preset, except that every `web_search` and `web_fetch` call waits for your approval first.
-
-The approval card shows exactly what is about to leave the machine:
+给 DeepSeek Harness 加一个「联网审查」Agent 预设：用这个模式开的任务，**每次联网搜索或打开网页之前都要先经你确认**，确认卡上直接显示即将发出去的查询词和完整网址，你点允许才真正发出。
 
 ```
 联网搜索：「deepseek harness 插件」「dsh approval seam」
 打开网页：https://example.com/page?q=1
 ```
 
-Nothing is sent until you allow it. A rejection becomes an `APPROVAL_REJECTED` tool error the model can read and react to.
+点拒绝，这次调用就失败（模型会收到 `APPROVAL_REJECTED` 并据此调整），不会偷偷发出去。
 
-## Install
+- 形态：本地目录插件，不上 npm、不联网校验。
+- 生效范围：只有**选中这个预设的任务**被审查，其他预设的任务照常直接联网。
+- 完整图文说明（单文件，截图已内嵌）：[使用说明.html](使用说明.html) —— 双击用浏览器打开即可，也可以直接转发。
 
-This bundle is installed from a local directory; it is not published to npm.
+## 安装
 
-```sh
-git clone https://github.com/hididi/dsh-plugin-web-review
+1. 打开 **插件** → **添加插件**。
+2. 填写 GitHub 仓库地址或本地目录：
+
+   ```text
+   https://github.com/hididi/dsh-plugin-web-review
+   ```
+
+3. 点 **安装**。
+
+![添加插件对话框](docs/images/install-3-dialog.jpg)
+
+安装来源请自行确认：插件在本机以你的权限运行。这个插件的全部运行代码就是 `index.js` 与 `cordis.patch.yml`，可以直接读。
+
+## 启用
+
+安装后打开 **设置 → Agent 预设**，在「自定义」分组里确认出现 **联网审查**。想让它成为以后所有新任务的默认，点它旁边的 **设为新任务默认**；只想偶尔用就不用设。
+
+## 使用
+
+1. 新建任务，在输入框上方的模式座位里选 **联网审查**。
+2. 正常提需求。模型一调用 `web_search` / `web_fetch`，就会出现确认卡。
+3. 看卡上的查询词与网址，判断后点 **允许** 或 **拒绝**。
+
+> 预设只能在任务开始时确定：已经聊过几轮的会话不能切进来，要新开一个任务。
+
+## 审查范围
+
+默认只审 `web_search` 与 `web_fetch`。可以只改配置扩大范围（`cordis.patch.yml` 里门禁那一行的 `config`）：
+
+```yaml
+- id: web-review-gate
+  name: 'dsh-plugin-web-review'
+  config:
+    tools: [web_search, web_fetch, 'mcp__*']   # 精确名，或以 * 结尾做前缀匹配
+    commandPatterns: ['\b(curl|wget|psql|mysql|redis-cli|ssh|scp|git (push|clone|fetch)|npm|pnpm|pip|uv|docker)\b']
+    maxChars: 0                                  # 0 = 不截断
 ```
 
-Then in DSH open **Plugins → Add plugin** and point it at the cloned
-`dsh-plugin-web-review` directory.
+| 出网点 | 能否纳入 |
+|---|---|
+| `web_search` / `web_fetch` | 已纳入 |
+| `mcp__*`（远程 MCP、浏览器工具） | 改 `tools` 即可，支持前缀匹配 |
+| `bash` 里的 curl / psql / ssh / git push / npm install | 用 `commandPatterns` 按命令模式纳入；脚本内部的请求拦不到 |
+| `plugin_manager` 安装动作 | 加入 `tools` 即可（会从 registry 或 git 拉包） |
+| 模型请求本身（每轮对话都发给模型提供商） | 拦不到，只能靠路由与上传设置 |
+| 会话日志上传、反馈遥测、产品分析 | 拦不到，由设置开关控制 |
+| 连接器 CLI（飞书 / 钉钉 / 企微等） | 拦不到，外网访问发生在厂商 CLI 进程里 |
 
-## Use
+另外，DeepSeek Harness 的沙箱是文件系统维度的（读放行、写限制在工作区与临时目录），**没有网络策略**；所以「能不能联外网」只能在工具层拦。
 
-1. Open **Settings → Agent presets** and confirm **联网审查** is listed under 自定义 / Custom.
-2. Start a **new** task and pick 联网审查 in the agent-preset seat. The preset is fixed when a task starts, so an existing conversation cannot switch into it.
-3. Every web lookup in that task now asks first.
+## 常见问题
 
-## Limits
+**新建会话失败：`agent-preset/not-found: Unknown agent preset: web-review`**
+界面里暂存/保存的预设选择指向了已被卸载的预设。刷新页面，或在模式座位里换成一个存在的预设（如「标准模式」）；也可以把插件重新装上，让那个预设重新存在。
 
-- Only tasks seated on this preset are guarded; other presets keep calling the web directly.
-- Unattended runs (headless, ACP, scheduled tasks) and sessions whose approval policy is `never` have no answerer, so the ask resolves as unavailable and the call is **denied** — do not use this preset for background automation.
-- The card shows the outgoing queries and URLs, not request headers or credentials.
-- The preset's plugin list is a copy of the shipped `standard` composition of the DSH version it was generated against; re-sync it after a DSH upgrade (`scripts/sync-preset.mjs`).
+**确认卡上的内容还是被截断在 300 字符**
+说明进程里跑的还是旧模块。代码本身没有长度上限（`maxChars` 默认 0），重启一次 DeepSeek Harness 即可；只改 `cordis.patch.yml` 里的配置不需要重启。
 
-## License
+**定时任务、后台自动化里从来不弹窗？**
+不是没生效，而是被拒绝了：无人值守场景（定时任务、ACP、headless）没有能应答的人，会话审批策略为 `never` 时同理，`ask` 会解析为「不可用」并按失败即拒绝处理。这个预设只适合人坐在跟前的会话。
+
+## 目录结构
+
+| 文件 | 作用 |
+|---|---|
+| `index.js` | 门禁本体：在 `tools/pre-execute` 上对名单内的调用返回 `ask` |
+| `cordis.patch.yml` | 预设声明与门禁名单（由 `scripts/sync-preset.mjs` 生成） |
+| `scripts/sync-preset.mjs` | 从当前 DeepSeek Harness 的 standard 预设同步能力组合 |
+| `scripts/build-guide.mjs` | 生成单文件 `使用说明.html`（截图内嵌为 data URL） |
+| `docs/DETAIL.md` | 插件详情页正文 |
+| `docs/images/` | 说明用截图 |
+
+## 实现要点
+
+审批走 DSH 自己的审批 seam：门禁在 `tools/pre-execute` 返回 `{ kind: 'ask', reason }`，注册表会调用审批服务，只有人允许（`allowed-once`）才继续执行，其余结果一律变成失败的工具结果。`reason` 会被审批卡片当作标题渲染，所以「要发出去什么」直接写在这里；没有任何自定义 UI，全部复用宿主组件。
+
+## 许可
 
 MIT
