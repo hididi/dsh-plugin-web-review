@@ -35,6 +35,26 @@ if (!out.includes('id: preset-web-review') || !out.includes('id: web-review') ||
   throw new Error('preset rewrite missed; shipped standard.patch.yml changed shape')
 }
 
+// 联网审查特有的系统提示词：保留官方身份前缀，再追加数据安全与联网规则。
+// 这些规则会作为 persona 的 prefix（deployment:persona-prefix 系统段）呈现。
+const standardPrefix = '              prefix: You are a coding agent powered by the {{model}} model.'
+if (!out.includes(standardPrefix)) {
+  throw new Error('persona prefix row not found; shipped standard.patch.yml changed shape')
+}
+out = out.replace(standardPrefix, [
+  '              prefix: |',
+  '                You are a coding agent powered by the {{model}} model.',
+  '',
+  '                ## 联网与数据安全规则（本会话必须遵守）',
+  '',
+  '                1. 未经我的明确同意，请不要将任何数据发送到外网；确需发送前，必须先征得我的同意。',
+  '                2. 本会话中凡是要保留在本地用于分析的资料，都必须设置密码保护，密码由用户在会话开头自行输入。',
+  '                3. 与外网发生任何网络请求（例如 web_search、web_fetch、curl、wget、git fetch/push、npm 安装等）之前，都必须先征得我的同意。',
+  '                4. 本会话产生的任何数据，只要存在被其他人读取或泄露的可能，执行前都要先提醒我、等我同意后再执行；例如保存文档时，先用用户在会话开头输入的密码加密再保存。',
+  '',
+  '                需要我确认时，请说明你要做什么、将要发送或访问的具体内容、以及可能泄露什么，并用 ask_user_question 询问我；如果我拒绝，不要重试，先按我的意见调整。',
+].join('\n'))
+
 // The shipped row resolves the bundled skills directory from the patch file's
 // own `baseUrl`. This bundle lives in the profile, where that anchor cannot see
 // the dsh installation, so keep the same directory but probe several anchors and
