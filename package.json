@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-web-review",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "description": "An agent preset that asks the human before every web search or page fetch, showing the queries and URLs about to leave the machine.",
